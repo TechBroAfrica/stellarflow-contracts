@@ -145,10 +145,7 @@ impl TimeLockedUpgradeContract {
             node: Address,
             amount: u64,
         ) -> Result<StakeRecord, ContractError> {
-            // Verify contract is initialized before accessing storage
-            if !env.storage().instance().has(&INIT_FLAG_KEY) {
-                return Err(ContractError::NotInitialized);
-            }
+            Self::assert_contract_is_active(&env)?;
 
             // Validate inputs before any state mutation
             if amount == 0 {
@@ -220,10 +217,7 @@ impl TimeLockedUpgradeContract {
     
         /// Unstake and deregister a node atomically.
         pub fn unstake(env: Env, node: Address) -> Result<u64, ContractError> {
-            // Verify contract is initialized before accessing storage
-            if !env.storage().instance().has(&INIT_FLAG_KEY) {
-                return Err(ContractError::NotInitialized);
-            }
+            Self::assert_contract_is_active(&env)?;
 
             node.require_auth();
     
@@ -256,10 +250,7 @@ impl TimeLockedUpgradeContract {
 
     /// Get the current contract data
     pub fn get_data(env: Env) -> Result<ContractData, ContractError> {
-        // Verify contract is initialized before accessing storage
-        if !env.storage().instance().has(&INIT_FLAG_KEY) {
-            return Err(ContractError::NotInitialized);
-        }
+        Self::assert_contract_is_active(&env)?;
 
         env.storage()
             .instance()
@@ -274,12 +265,11 @@ impl TimeLockedUpgradeContract {
         new_wasm_hash: BytesN<32>,
         proposer: Address,
         nonce: u64,
+        salt: Bytes,
+        salt_signature: BytesN<32>,
         sig_expires_at: u64,
     ) -> Result<(), ContractError> {
-        // Verify contract is initialized before accessing storage
-        if !env.storage().instance().has(&INIT_FLAG_KEY) {
-            return Err(ContractError::NotInitialized);
-        }
+        Self::assert_contract_is_active(&env)?;
 
         if env.ledger().timestamp() > sig_expires_at {
             return Err(ContractError::SignatureExpired);
@@ -306,11 +296,15 @@ impl TimeLockedUpgradeContract {
     }
 
     /// Execute a pending upgrade if the timelock period has passed
-    pub fn execute_upgrade(env: Env, executor: Address, nonce: u64, sig_expires_at: u64) -> Result<(), ContractError> {
-        // Verify contract is initialized before accessing storage
-        if !env.storage().instance().has(&INIT_FLAG_KEY) {
-            return Err(ContractError::NotInitialized);
-        }
+    pub fn execute_upgrade(
+        env: Env,
+        executor: Address,
+        nonce: u64,
+        salt: Bytes,
+        salt_signature: BytesN<32>,
+        sig_expires_at: u64,
+    ) -> Result<(), ContractError> {
+        Self::assert_contract_is_active(&env)?;
 
         if env.ledger().timestamp() > sig_expires_at {
             return Err(ContractError::SignatureExpired);
@@ -349,10 +343,7 @@ impl TimeLockedUpgradeContract {
 
     /// Cancel a pending upgrade
     pub fn cancel_upgrade(env: Env, canceller: Address) -> Result<(), ContractError> {
-        // Verify contract is initialized before accessing storage
-        if !env.storage().instance().has(&INIT_FLAG_KEY) {
-            return Err(ContractError::NotInitialized);
-        }
+        Self::assert_contract_is_active(&env)?;
 
         let data = Self::get_data(env.clone())?;
         
@@ -396,11 +387,16 @@ impl TimeLockedUpgradeContract {
     ///
     /// Also records a heartbeat for the implicit "VALUE" asset so that
     /// `is_data_fresh` can track when the last state mutation occurred.
-    pub fn set_value(env: Env, value: u64, setter: Address, nonce: u64, sig_expires_at: u64) -> Result<(), ContractError> {
-        // Verify contract is initialized before accessing storage
-        if !env.storage().instance().has(&INIT_FLAG_KEY) {
-            return Err(ContractError::NotInitialized);
-        }
+    pub fn set_value(
+        env: Env,
+        value: u64,
+        setter: Address,
+        nonce: u64,
+        salt: Bytes,
+        salt_signature: BytesN<32>,
+        sig_expires_at: u64,
+    ) -> Result<(), ContractError> {
+        Self::assert_contract_is_active(&env)?;
 
         if env.ledger().timestamp() > sig_expires_at {
             return Err(ContractError::SignatureExpired);
@@ -433,10 +429,7 @@ impl TimeLockedUpgradeContract {
         asset: Symbol,
         updater: Address,
     ) -> Result<(), ContractError> {
-        // Verify contract is initialized before accessing storage
-        if !env.storage().instance().has(&INIT_FLAG_KEY) {
-            return Err(ContractError::NotInitialized);
-        }
+        Self::assert_contract_is_active(&env)?;
 
         let data = Self::get_data(env.clone())?;
 
@@ -496,10 +489,7 @@ impl TimeLockedUpgradeContract {
         interval: u64,
         setter: Address,
     ) -> Result<(), ContractError> {
-        // Verify contract is initialized before accessing storage
-        if !env.storage().instance().has(&INIT_FLAG_KEY) {
-            return Err(ContractError::NotInitialized);
-        }
+        Self::assert_contract_is_active(&env)?;
 
         let data = Self::get_data(env.clone())?;
 
@@ -536,10 +526,7 @@ impl TimeLockedUpgradeContract {
     /// revocation votes. The admin itself always counts as a signer but
     /// does not need to be explicitly registered.
     pub fn register_signer(env: Env, signer: Address, caller: Address) -> Result<(), ContractError> {
-        // Verify contract is initialized before accessing storage
-        if !env.storage().instance().has(&INIT_FLAG_KEY) {
-            return Err(ContractError::NotInitialized);
-        }
+        Self::assert_contract_is_active(&env)?;
 
         let data = Self::get_data(env.clone())?;
         if data.admin != caller {
@@ -557,10 +544,7 @@ impl TimeLockedUpgradeContract {
 
     /// Remove a registered signer. Admin-only.
     pub fn remove_signer(env: Env, signer: Address, caller: Address) -> Result<(), ContractError> {
-        // Verify contract is initialized before accessing storage
-        if !env.storage().instance().has(&INIT_FLAG_KEY) {
-            return Err(ContractError::NotInitialized);
-        }
+        Self::assert_contract_is_active(&env)?;
 
         let data = Self::get_data(env.clone())?;
         if data.admin != caller {
@@ -598,10 +582,7 @@ impl TimeLockedUpgradeContract {
         proposer: Address,
         sig_expires_at: u64,
     ) -> Result<(), ContractError> {
-        // Verify contract is initialized before accessing storage
-        if !env.storage().instance().has(&INIT_FLAG_KEY) {
-            return Err(ContractError::NotInitialized);
-        }
+        Self::assert_contract_is_active(&env)?;
 
         if env.ledger().timestamp() > sig_expires_at {
             return Err(ContractError::SignatureExpired);
@@ -638,10 +619,7 @@ impl TimeLockedUpgradeContract {
     /// When the vote count reaches the majority threshold the admin key is
     /// immediately replaced with `replacement`.
     pub fn vote_revocation(env: Env, voter: Address, sig_expires_at: u64) -> Result<(), ContractError> {
-        // Verify contract is initialized before accessing storage
-        if !env.storage().instance().has(&INIT_FLAG_KEY) {
-            return Err(ContractError::NotInitialized);
-        }
+        Self::assert_contract_is_active(&env)?;
 
         if env.ledger().timestamp() > sig_expires_at {
             return Err(ContractError::SignatureExpired);
@@ -682,10 +660,7 @@ impl TimeLockedUpgradeContract {
     /// `vote_revocation` auto-executes on the final vote; this function
     /// exists as an explicit on-chain confirmation path.
     pub fn execute_revocation(env: Env, caller: Address) -> Result<(), ContractError> {
-        // Verify contract is initialized before accessing storage
-        if !env.storage().instance().has(&INIT_FLAG_KEY) {
-            return Err(ContractError::NotInitialized);
-        }
+        Self::assert_contract_is_active(&env)?;
 
         caller.require_auth();
         let data = Self::get_data(env.clone())?;
@@ -717,10 +692,7 @@ impl TimeLockedUpgradeContract {
     /// Only the proposer or the current admin (when they are not the target)
     /// may cancel.
     pub fn cancel_revocation(env: Env, caller: Address) -> Result<(), ContractError> {
-        // Verify contract is initialized before accessing storage
-        if !env.storage().instance().has(&INIT_FLAG_KEY) {
-            return Err(ContractError::NotInitialized);
-        }
+        Self::assert_contract_is_active(&env)?;
 
         caller.require_auth();
         let data = Self::get_data(env.clone())?;
